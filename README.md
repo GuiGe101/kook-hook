@@ -20,42 +20,37 @@
 
 正在听        显示正在听                     [关]
             歌名 / 歌手 / 平台（QQ音乐、网易云、酷狗）
+
+            [ 立即生效 ]  [ 清除状态 ]
 ```
 
 打开总开关、填上名字、点「立即生效」，别人看你的资料卡就是「正在玩 疯狂水世界」。
 
 ## 要求
 
-- **KOOK 桌面端 0.114.3**（其他版本未验证，patcher 会提示）
+- **KOOK 桌面端 0.114.3**（其他版本未验证，程序会提示）
 - Windows 10/11 x64
-- 不需要装 Node、Bun 或其他运行时，`KookHook.exe` 是单文件
+- 不需要装 .NET、Node 或其他运行时，`KookHook.exe` 是 61 MB 单文件，自带运行时
 
 ## 用法
 
-双击 `KookHook.exe`，出现菜单：
+双击 `KookHook.exe`，是一个窗口，显示检测到的 KOOK 版本、目录和当前状态，下面三个按钮：
 
 ```
-1  注入（添加「自定义状态」到设置页）
-2  还原（恢复成官方原版并清理痕迹）
-3  只看状态，不做修改
-0  退出
+[    注入    ]  [    还原    ]
+
+[        清除账号状态        ]
 ```
 
-也可以带参数跑：
+**注入** — 往 `app.asar` 里挂上 loader。点之前**必须完全退出 KOOK**（托盘图标也要退），否则文件被占用会失败。注入一次就够了，之后正常用 KOOK，不用一直开着这个程序。
 
-```bat
-KookHook.exe status
-KookHook.exe inject
-KookHook.exe restore
-```
+**还原** — 把客户端恢复成官方原版。会先清掉账号上的活动状态，再换文件，步骤见下面「还原」一节。
 
-注入前**必须完全退出 KOOK**（托盘图标也要退），否则 `app.asar` 被占用会失败。注入完成后重新打开 KOOK 就能看到。
-
-注入是一次性的，之后每次开机正常用 KOOK 即可，不需要一直开着 exe。
+**清除账号状态** — 单独清掉账号上的「正在玩 / 正在听」，不动客户端文件。需要 KOOK 正在运行且当前是注入状态。
 
 ## 两种显示方式
 
-KOOK 的接口有个硬限制：**自定义游戏条目不能设置图标**，`icon` 字段会被静默忽略。所以给了两条路：
+KOOK 的接口有个硬限制：**自定义游戏条目不能设置图标**，`icon` 字段会被静默忽略（传了也返回空字符串）。所以给了两条路：
 
 | 显示方式 | 名字 | 图标 | 说明 |
 |---|---|---|---|
@@ -66,20 +61,29 @@ KOOK 的接口有个硬限制：**自定义游戏条目不能设置图标**，`i
 
 ## 还原
 
-菜单选 2，或 `KookHook.exe restore`。做的事：
+点「还原」后依次做三件事：
 
-1. 把 `app.asar` 换回注入前的备份
-2. 删掉备份文件
-3. 清理 loader 留在用户数据目录的痕迹
+```
+1. 在 KOOK 内部清除账号上的「正在玩 / 正在听」
+2. 等你关闭 KOOK，把 app.asar 换回注入前的备份
+3. 删除备份文件
+```
 
-还原后就是完全原版，KOOK 的自动更新也能正常覆盖。
+**第 1 步为什么要在 KOOK 里面做**：账号上的活动状态存在 KOOK 服务器上，清它必须发 HTTP 请求、需要你的登录凭据。程序自己拿不到凭据（它不继承 KOOK 的登录态），所以由注入的 loader 在客户端内部发请求——这样带完整的客户端上下文，跟正常客户端行为一致，不会触发风控。
+
+**第 1 步失败会直接中止还原**，不会跳过。原因是跳过之后客户端干净了、服务器上还挂着状态，正是最难排查的情况。遇到失败先解决清除，再还原。
+
+如果 KOOK 没开，程序会问你要不要帮你打开。如果打开了但加载太久导致清除超时，可以先把客户端的「自定义状态」总开关关掉（这一步也会清状态），再点还原。
+
+还原后客户端完全原版，KOOK 的自动更新也能正常覆盖。
 
 ## 已知限制
 
-- **KOOK 更新会覆盖**。自动更新重写 `app.asar` 后注入失效，需要重新跑一次注入。备份文件还在，直接注入即可。
-- **只支持 0.114.3**。其他版本的 DOM 结构可能不同，patcher 会拦下来。要做多版本适配得先摸清各版本的设置页结构。
+- **KOOK 更新会覆盖**。自动更新重写 `app.asar` 后注入失效，重新点一次「注入」即可。备份文件还在，直接注入就行。
+- **只支持 0.114.3**。其他版本的 DOM 结构可能不同。要做多版本适配得先摸清各版本的设置页结构。
 - **设置页是远端微前端**。KOOK 的设置界面从 `img.kookapp.cn` 加载，不在本地包里。所以「自定义状态」这一项是运行时插进 DOM 的，靠中文文案和结构特征定位——KOOK 改版可能失效。
-- **状态绑定在会话上**。KOOK 客户端关闭后动态会消失；重新打开时 loader 会自动重放上次的设置。
+- **状态绑在会话上**。KOOK 客户端关闭后动态会消失，重新打开时 loader 会自动重放上次的设置。
+- **还原后 `localStorage` 里还留着设置**。它不影响使用（loader 已经不在），但如果你再注入一次，会看到上次填的名字被自动恢复。想彻底清就在注入状态下点一次「清除账号状态」，那会把开关关掉。
 - **图标不可自定义上传**，见上一节。
 
 ## 怎么实现的
@@ -93,46 +97,71 @@ KOOK 的接口有个硬限制：**自定义游戏条目不能设置图标**，`i
    - `PATCH /api/v2/games/activity/{id}` — 设置正在玩
    - `POST /api/v2/games/music-activity` — 设置正在听
 
-重打包 `app.asar` 是自己实现的读写层，能完整保留 485 个 `unpacked` 标记（原生模块靠它加载），注入前后逐字节校验过其他 8036 个文件不变。
+重打包 `app.asar` 是自己实现的读写层（C# 和 TypeScript 各一份），能完整保留 485 个 `unpacked` 标记（原生模块靠它加载），注入前后逐字节校验过其他 8036 个文件不变。
+
+**清除状态的控制通道**：点「清除账号状态」或「还原」时，patcher 在 `127.0.0.1:59778` 起一个临时 HTTP 服务，loader 每 4 秒轮询一次 `/pending`；拿到清除指令后执行，再 `GET /done?ok=1&detail=...` 回报。用 GET 回报是为了避开 CORS 预检。
 
 ## 目录
 
 ```
-loader/src/index.ts     注入到 KOOK 的代码（面板、上报、状态）
-patcher/src/kook.ts     定位 KOOK 安装、版本检查
-patcher/src/asarx.ts    asar 读写，保留 unpacked/link/offset
-patcher/src/inject.ts   注入与还原
-patcher/src/main.ts     菜单与命令
-tools/                  开发期调试工具（CDP、asar 查看、验证脚本）
-dist/KookHook.exe       打包好的 patcher
+loader/src/index.ts       注入到 KOOK 的代码（面板、上报、状态、控制通道轮询）
+gui/                      WPF patcher
+  Kook.cs                 定位 KOOK 安装、版本检查
+  Asar.cs                 asar 读写，保留 unpacked/link/offset
+  Injector.cs             注入与还原
+  ControlServer.cs        还原期间的控制通道（TcpListener 手写最小 HTTP）
+  Activity.cs             读登录凭据、查/清账号活动
+  MainWindow.xaml         界面
+patcher/                  Bun 版 CLI，开发期用来验证注入逻辑
+tools/                    调试工具（CDP、asar 查看、验证脚本、控制通道测试）
+tools/icongen/            生成程序图标
 ```
+
+两个 patcher 共用同一份 loader。`gui/` 是给用户用的正式程序，`patcher/` 保留是因为验证脚本（`verify-repack.ts`、`verify-inject.ts`）依赖它的 TypeScript 实现。
 
 ## 开发
 
+**构建 loader**（改动注入代码后必须做）：
+
 ```sh
 bun install
-bun run build:loader          # 构建 loader
-bun run tools/embed-loader.ts # 内嵌进 patcher
-bun run build:patcher         # 打包 exe
+bun run build:loader            # 产出 loader/dist/kook-hook.js
+bun run tools/embed-loader.ts   # 内嵌进 patcher/src/generated-loader.ts
 ```
 
-验证脚本：
+**构建 GUI**（`gui/KookHook.csproj` 会把 `loader/dist/kook-hook.js` 作为资源嵌入，所以要先构建 loader）：
+
+```sh
+dotnet publish gui/KookHook.csproj -c Release -r win-x64 --self-contained true \
+  -p:PublishSingleFile=true -p:IncludeAllContentForSelfExtract=true \
+  -p:EnableCompressionInSingleFile=true -o publish
+```
+
+`IncludeAllContentForSelfExtract` 不能省。WPF 的 `DirectWriteForwarder.dll` 在默认的"内存中加载"单文件模式下会 `BadImageFormatException`，程序启动即闪退；这个参数会退回启动时解压到磁盘的老模式。
+
+**验证脚本**：
 
 ```sh
 bun run tools/verify-repack.ts <app.asar>              # 重打包保真
 bun run tools/verify-inject.ts <app.asar> <loader.js>  # 注入只改必要文件
+bun run tools/test-control.ts --clear                  # 控制通道 + 清除流程
+bun run tools/diagnose-activity.ts                     # 账号当前活动
 ```
 
-调试时给 KOOK 加 `--remote-debugging-port=9222` 启动，配合 `tools/cdp.ts` 可以直接读写页面：
+**调试页面**：给 KOOK 加 `--remote-debugging-port=9222` 启动，配合 `tools/cdp.ts`：
 
 ```sh
 bun run tools/cdp.ts list
 bun run tools/cdp.ts shot out.png
-bun run tools/cdp.ts evalfile tools/check-state.js
+bun run tools/cdp.ts eval "JSON.stringify(window.__kookhookControl)"
 ```
+
+`window.__kookhookControl` 里有控制通道的执行阶段、轮询次数、回报状态，排查清除问题看这个。
 
 ## 说明
 
 接口路径和调用方式是在 [cdapp](https://github.com/mistyry/cdapp) 的公开源码里看来的，这个项目没有复制它的代码。
 
 非官方工具，与 KOOK 无关。KOOK 收紧客户端接口校验就会失效。
+
+用脚本直接调 KOOK 接口（比如 `tools/clear-activity.ts`）会触发风控，`user/view` 这类接口可能返回「登录环境异常」。正常使用这个程序不会——清除走的是客户端内部的请求栈。
