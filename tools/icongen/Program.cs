@@ -10,6 +10,34 @@ using System.Drawing.Text;
 var sizes = new[] { 16, 24, 32, 48, 64, 128, 256 };
 var pngs = new List<byte[]>();
 
+// Verification mode: pull the icon actually embedded in an exe.
+if (args.Length >= 3 && args[0] == "--extract")
+{
+    var exePath = args[1];
+    var outPng = args[2];
+    var count = ExtractIconEx(exePath, -1, null, null, 0);
+    Console.WriteLine($"icon groups in exe: {count}");
+    if (count <= 0)
+    {
+        Console.WriteLine("exe 里没有图标资源");
+        return;
+    }
+
+    var large = new IntPtr[1];
+    ExtractIconEx(exePath, 0, large, null, 1);
+    if (large[0] == IntPtr.Zero)
+    {
+        Console.WriteLine("取不到大图标");
+        return;
+    }
+
+    using var icon = Icon.FromHandle(large[0]);
+    using var bmp = icon.ToBitmap();
+    bmp.Save(outPng, ImageFormat.Png);
+    Console.WriteLine($"extracted {bmp.Width}x{bmp.Height} -> {outPng}");
+    return;
+}
+
 foreach (var size in sizes)
 {
     pngs.Add(Render(size));
@@ -105,3 +133,6 @@ static void WriteIco(string path, int[] sizes, List<byte[]> pngs)
 
     foreach (var png in pngs) w.Write(png);
 }
+
+[System.Runtime.InteropServices.DllImport("shell32.dll", CharSet = System.Runtime.InteropServices.CharSet.Auto)]
+static extern int ExtractIconEx(string file, int index, IntPtr[]? large, IntPtr[]? small, int count);
