@@ -1,7 +1,14 @@
 node_modules/
 
-# Bun-compiled patcher (162 MB, too large for git — build it yourself)
+# Build output — too large for git, rebuild locally
 dist/
+publish/
+
+# .NET build intermediates
+gui/bin/
+gui/obj/
+tools/icongen/bin/
+tools/icongen/obj/
 
 # Generated from loader/dist at build time
 patcher/src/generated-loader.ts

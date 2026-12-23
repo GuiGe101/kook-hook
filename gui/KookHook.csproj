@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net11.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseWPF>true</UseWPF>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <AssemblyName>KookHook</AssemblyName>
+    <RootNamespace>KookHook</RootNamespace>
+    <Version>0.1.0</Version>
+    <Product>KookHook</Product>
+    <Description>KOOK 桌面端自定义状态</Description>
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+    <ApplicationIcon>icon.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <!-- The loader is embedded so the exe is self-contained. -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\loader\dist\kook-hook.js" LogicalName="kook-hook.js" />
+  </ItemGroup>
+
+  <!-- Window icon lives in the assembly as a resource. -->
+  <ItemGroup>
+    <Resource Include="icon.ico" />
+  </ItemGroup>
+
+</Project>

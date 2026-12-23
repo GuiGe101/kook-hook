@@ -9,6 +9,11 @@ const STATE_KEY = "kookhook.state.v1";
 const API_BASE = "https://www.kookapp.cn";
 const PROBE_URL = "http://127.0.0.1:59777/probe";
 
+// Control channel used by the patcher during a restore. The patcher listens
+// here, asks us to clear the account activity, and records that we did it.
+const CONTROL_BASE = "http://127.0.0.1:59778";
+const CONTROL_POLL_MS = 4000;
+
 // ---------- state ----------
 
 interface HookState {
@@ -136,6 +141,12 @@ async function kookFetch(
   });
 
   const text = await res.text();
+
+  // Several v2 endpoints answer 204 with an empty body; that is success.
+  if (text.trim().length === 0) {
+    return { code: 0, data: null };
+  }
+
   let parsed: KookResponse;
   try {
     parsed = JSON.parse(text) as KookResponse;
@@ -283,24 +294,23 @@ async function publishAll(force = false): Promise<void> {
 
 /** Drop any activity we previously set. */
 async function clearAll(): Promise<void> {
-  if (published.gameId > 0) {
-    try {
-      await kookFetch("PATCH", "/api/v2/games/activity/0");
-      log("game cleared");
-    } catch (err) {
-      reportError("clearGame", err);
-    }
-    published.gameId = 0;
+  // Always send the clear: `published` only tracks what this page session sent,
+  // and a fresh page load starts empty even though the server still holds a state.
+  try {
+    await kookFetch("PATCH", "/api/v2/games/activity/0");
+    log("game cleared");
+  } catch (err) {
+    reportError("clearGame", err);
   }
-  if (published.music) {
-    try {
-      await kookFetch("POST", "/api/v2/games/music-activity", {});
-      log("music cleared");
-    } catch (err) {
-      reportError("clearMusic", err);
-    }
-    published.music = "";
+  published.gameId = 0;
+
+  try {
+    await kookFetch("POST", "/api/v2/games/music-activity", {});
+    log("music cleared");
+  } catch (err) {
+    reportError("clearMusic", err);
   }
+  published.music = "";
 }
 
 // ---------- styling helpers ----------
@@ -867,6 +877,8 @@ function boot(): void {
   watchSettings();
   log("booted", { href: location.href, enabled: state.enabled });
 
+  startControlPolling();
+
   // Warm the catalogue so the library picker is ready when the panel opens.
   window.setTimeout(() => {
     void loadCatalog();
@@ -885,6 +897,111 @@ function boot(): void {
     };
     window.setTimeout(tryPublish, 4000);
   }
+}
+
+/**
+ * Watch for a restore request coming from the patcher. Clearing the activity
+ * from inside the client keeps the request on KOOK's own request stack, so it
+ * looks like normal client traffic instead of a bare token call.
+ */
+let controlBusy = false;
+const controlDiag = {
+  polls: 0,
+  okResponses: 0,
+  clearSeen: 0,
+  runs: 0,
+  lastJob: null as unknown,
+  lastError: "",
+  stage: "idle",
+  doneStatus: 0,
+  doneError: "",
+  recordError: "",
+};
+
+/** Diagnostics must never break the control flow. */
+function safeRecord(event: string, detail: unknown): void {
+  try {
+    log(event, detail);
+  } catch (err) {
+    controlDiag.recordError = err instanceof Error ? err.message : String(err);
+  }
+}
+
+function startControlPolling(): void {
+  const poll = async (): Promise<void> => {
+    controlDiag.polls++;
+    if (controlBusy) return;
+    try {
+      const res = await fetch(`${CONTROL_BASE}/pending`, { cache: "no-store" });
+      if (!res.ok) {
+        controlDiag.lastError = `pending status ${res.status}`;
+        return;
+      }
+      controlDiag.okResponses++;
+      const job = (await res.json()) as { clear?: boolean; id?: string };
+      controlDiag.lastJob = job;
+      if (!job.clear) return;
+
+      controlBusy = true;
+      controlDiag.clearSeen++;
+      controlDiag.runs++;
+      controlDiag.stage = "clear-start";
+      safeRecord("control-clear-start", job.id ?? "");
+
+      let ok = true;
+      let detail = "cleared";
+      try {
+        controlDiag.stage = "clearing";
+        // Guard against a hanging request leaving the channel stuck forever.
+        await Promise.race([
+          clearAll(),
+          new Promise((_, reject) => window.setTimeout(() => reject(new Error("清除请求超时")), 20000)),
+        ]);
+        published = { gameId: 0, music: "" };
+        // Stop replaying on the next launch: the user is going back to stock.
+        state.enabled = false;
+        saveState();
+        controlDiag.stage = "cleared";
+      } catch (err) {
+        ok = false;
+        detail = err instanceof Error ? err.message : String(err);
+        reportError("controlClear", err);
+        controlDiag.stage = "clear-failed";
+      }
+
+      // Report with GET: a POST with a JSON body would need a CORS preflight,
+      // which is unreliable from the client's origin.
+      const qs = `id=${encodeURIComponent(job.id ?? "")}&ok=${ok ? 1 : 0}&detail=${encodeURIComponent(detail)}`;
+      controlDiag.stage = "reporting";
+      safeRecord("control-reporting", qs);
+      try {
+        const doneRes = await fetch(`${CONTROL_BASE}/done?${qs}`, { cache: "no-store" });
+        controlDiag.doneStatus = doneRes.status;
+        controlDiag.stage = "reported";
+        safeRecord("control-reported", `status=${doneRes.status}`);
+      } catch (err) {
+        controlDiag.doneError = err instanceof Error ? err.message : String(err);
+        controlDiag.stage = "report-failed";
+        safeRecord("control-report-failed", controlDiag.doneError);
+      }
+    } catch (err) {
+      // Patcher not running is the normal case; anything else is worth logging.
+      const msg = err instanceof Error ? err.message : String(err);
+      if (!/Failed to fetch|NetworkError|ECONNREFUSED/i.test(msg)) {
+        controlDiag.lastError = `poll:${msg}`;
+        safeRecord("control-poll-error", msg);
+      }
+    } finally {
+      controlBusy = false;
+    }
+  };
+
+  window.setInterval(() => {
+    void poll();
+  }, CONTROL_POLL_MS);
+
+  // Exposed for diagnostics from the devtools console.
+  (window as unknown as Record<string, unknown>).__kookhookControl = controlDiag;
 }
 
 if (document.readyState === "loading") {

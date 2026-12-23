@@ -1,0 +1,147 @@
+<Window x:Class="KookHook.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="KookHook" Height="520" Width="620"
+        WindowStartupLocation="CenterScreen"
+        ResizeMode="CanMinimize"
+        Icon="/icon.ico"
+        Background="#1B1D21"
+        FontFamily="Microsoft YaHei UI, Segoe UI"
+        Foreground="#E6E8EB">
+
+    <Window.Resources>
+        <!-- Base button -->
+        <Style x:Key="FlatButton" TargetType="Button">
+            <Setter Property="Foreground" Value="#FFFFFF"/>
+            <Setter Property="FontSize" Value="14"/>
+            <Setter Property="Height" Value="42"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="bd" Background="{TemplateBinding Background}"
+                                CornerRadius="8" SnapsToDevicePixels="True">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="bd" Property="Opacity" Value="0.85"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="bd" Property="Opacity" Value="0.7"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="bd" Property="Opacity" Value="0.35"/>
+                                <Setter Property="Cursor" Value="Arrow"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource FlatButton}">
+            <Setter Property="Background" Value="#3E8FE0"/>
+        </Style>
+
+        <Style x:Key="GhostButton" TargetType="Button" BasedOn="{StaticResource FlatButton}">
+            <Setter Property="Background" Value="#2E3238"/>
+        </Style>
+
+        <Style x:Key="LabelText" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#8B919A"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+
+        <Style x:Key="ValueText" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="#E6E8EB"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="26,22,26,22">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*"/>
+        </Grid.RowDefinitions>
+
+        <!-- Header -->
+        <StackPanel Grid.Row="0" Orientation="Horizontal">
+            <Border Width="38" Height="38" CornerRadius="10" Background="#3E8FE0" VerticalAlignment="Center">
+                <TextBlock Text="K" FontSize="20" FontWeight="Bold" Foreground="White"
+                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <StackPanel Margin="12,0,0,0" VerticalAlignment="Center">
+                <TextBlock Text="KookHook" FontSize="18" FontWeight="SemiBold"/>
+                <TextBlock Text="KOOK 桌面端自定义状态" FontSize="12" Foreground="#8B919A" Margin="0,2,0,0"/>
+            </StackPanel>
+        </StackPanel>
+
+        <!-- Info card -->
+        <Border Grid.Row="1" Margin="0,20,0,0" Padding="18,16" CornerRadius="10" Background="#25282D">
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="72"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="28"/>
+                    <RowDefinition Height="28"/>
+                    <RowDefinition Height="28"/>
+                </Grid.RowDefinitions>
+
+                <TextBlock Grid.Row="0" Grid.Column="0" Text="版本" Style="{StaticResource LabelText}"/>
+                <TextBlock Grid.Row="0" Grid.Column="1" x:Name="VersionText" Text="—" Style="{StaticResource ValueText}"/>
+
+                <TextBlock Grid.Row="1" Grid.Column="0" Text="目录" Style="{StaticResource LabelText}"/>
+                <TextBlock Grid.Row="1" Grid.Column="1" x:Name="PathText" Text="—" Style="{StaticResource ValueText}"
+                           ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+
+                <TextBlock Grid.Row="2" Grid.Column="0" Text="状态" Style="{StaticResource LabelText}"/>
+                <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal">
+                    <Ellipse x:Name="StatusDot" Width="8" Height="8" Fill="#6B7280"
+                             VerticalAlignment="Center" Margin="0,0,8,0"/>
+                    <TextBlock x:Name="StatusText" Text="检查中…" Style="{StaticResource ValueText}"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- Actions -->
+        <Grid Grid.Row="2" Margin="0,16,0,0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="10"/>
+                <RowDefinition Height="Auto"/>
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="12"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <Button Grid.Row="0" Grid.Column="0" x:Name="InjectButton" Content="注入"
+                    Style="{StaticResource PrimaryButton}" Click="OnInject"/>
+            <Button Grid.Row="0" Grid.Column="2" x:Name="RestoreButton" Content="还原"
+                    Style="{StaticResource GhostButton}" Click="OnRestore"/>
+
+            <Button Grid.Row="2" Grid.Column="0" Grid.ColumnSpan="3" x:Name="ClearButton"
+                    Content="清除账号状态" Height="36" FontSize="13"
+                    Style="{StaticResource GhostButton}" Click="OnClearActivity"/>
+        </Grid>
+
+        <!-- Log -->
+        <Border Grid.Row="3" Margin="0,16,0,0" CornerRadius="10" Background="#20232A" Padding="4">
+            <ScrollViewer x:Name="LogScroll" VerticalScrollBarVisibility="Auto" Padding="14,12">
+                <TextBlock x:Name="LogText" TextWrapping="Wrap" FontSize="12.5"
+                           FontFamily="Consolas, Microsoft YaHei UI"
+                           Foreground="#A9B1BC" LineHeight="20"/>
+            </ScrollViewer>
+        </Border>
+    </Grid>
+</Window>
