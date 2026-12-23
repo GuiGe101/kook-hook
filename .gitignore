@@ -1,0 +1,12 @@
+node_modules/
+
+# Bun-compiled patcher (162 MB, too large for git — build it yourself)
+dist/
+
+# Generated from loader/dist at build time
+patcher/src/generated-loader.ts
+
+# Development leftovers
+probe-last.json
+*.log
+shots/

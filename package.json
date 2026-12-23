@@ -1,0 +1,19 @@
+{
+  "name": "kook-hook",
+  "version": "0.1.0",
+  "description": "KOOK 桌面端自定义状态：在设置页新增一项，手动设置正在玩/正在听",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build:loader": "bun build loader/src/index.ts --outfile loader/dist/kook-hook.js --target browser --minify",
+    "build:patcher": "bun build patcher/src/main.ts --compile --outfile dist/KookHook.exe --minify",
+    "build": "bun run build:loader && bun run build:patcher",
+    "probe": "bun run tools/probe.ts"
+  },
+  "devDependencies": {
+    "@electron/asar": "^3.2.10",
+    "@types/bun": "latest",
+    "typescript": "^5"
+  },
+  "license": "GPL-3.0-only"
+}
