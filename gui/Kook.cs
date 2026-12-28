@@ -18,7 +18,7 @@ public sealed record KookInstall(
 
 public static class KookLocator
 {
-    public static readonly string[] SupportedVersions = { "0.114.3" };
+    public static readonly string[] SupportedVersions = { "0.114.3", "0.114.4" };
 
     /// <summary>Install roots reported by the uninstall registry keys.</summary>
     private static IEnumerable<string> RegistryRoots()

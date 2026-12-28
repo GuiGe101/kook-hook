@@ -129,7 +129,7 @@ async function kookFetch(
   const headers: Record<string, string> = {
     Authorization: token,
     "Content-Type": "application/json",
-    "x-client-version": "0.114.3",
+    "x-client-version": "0.114.4",
   };
   const sid = sessionId();
   if (sid) headers["x-client-sessionid"] = sid;
@@ -179,10 +179,16 @@ interface CatalogGame {
 let catalog: CatalogGame[] = [];
 let catalogLoading = false;
 let catalogLoaded = false;
+/** Set when the catalogue request failed, so we stop retrying and never loop. */
+let catalogError = "";
 
 async function loadCatalog(force = false): Promise<void> {
   if (catalogLoading) return;
   if (catalogLoaded && !force) return;
+  // A failed request must not start a retry loop: renderPage() calls this on
+  // every render, and a rejected request that resolves anyway would re-render
+  // forever and hang the settings page.
+  if (catalogError && !force) return;
   catalogLoading = true;
   try {
     const res = await kookFetch("GET", "/api/v2/games");
@@ -206,8 +212,10 @@ async function loadCatalog(force = false): Promise<void> {
       return a.name.localeCompare(b.name, "zh-CN");
     });
     catalogLoaded = true;
+    catalogError = "";
     log("catalog loaded", { total: catalog.length, withIcon: catalog.filter((g) => g.icon).length });
   } catch (err) {
+    catalogError = err instanceof Error ? err.message : String(err);
     reportError("loadCatalog", err);
   } finally {
     catalogLoading = false;
@@ -220,7 +228,10 @@ async function ensureGameId(name: string): Promise<number> {
 
   const res = await kookFetch("POST", "/api/v2/games", {
     name,
-    process_name: "kookhook",
+    // Leave this empty on purpose. KOOK matches running processes against this
+    // field, so a fixed "kookhook" made every KookHook.exe launch look like
+    // this game — even with the master switch off and nothing published.
+    process_name: "",
     start_time: Math.floor(Date.now() / 1000),
   });
   const data = res.data as { id?: number } | undefined;
@@ -545,11 +556,16 @@ function renderPage(): HTMLElement {
     nameWrap.appendChild(counter);
     gamePanel.appendChild(makeField("游戏名称", "随便填，会作为「正在玩 xxx」显示", nameWrap));
   } else {
-    if (!catalogLoaded) void loadCatalog().then(() => rerender());
+    if (!catalogLoaded && !catalogError) void loadCatalog().then(() => rerender());
 
     const search = document.createElement("input");
     search.className = "kookhook-input";
-    search.placeholder = catalogLoading ? "正在加载游戏库…" : "搜索游戏名";
+    search.placeholder = catalogLoading
+      ? "正在加载游戏库…"
+      : catalogError
+        ? "游戏库加载失败"
+        : "搜索游戏名";
+    search.disabled = Boolean(catalogError);
 
     const picker = document.createElement("select");
     picker.className = "kookhook-select";
@@ -596,6 +612,13 @@ function renderPage(): HTMLElement {
       picked.className = "kookhook-hint";
       picked.textContent = `已选择：${pickedGame.name}${pickedGame.icon ? "（带图标）" : "（该条目没有图标）"}`;
       pickWrap.appendChild(picked);
+    }
+    if (catalogError) {
+      const failed = document.createElement("div");
+      failed.className = "kookhook-hint";
+      failed.style.color = "var(--color-text-warning, #e0a030)";
+      failed.textContent = `游戏库没能加载（${catalogError}）。可以切回「自定义名称」，或者重新打开 KOOK 设置页再试。`;
+      pickWrap.appendChild(failed);
     }
     gamePanel.appendChild(makeField("游戏", "只列出 KOOK 游戏库里有图标的条目", pickWrap));
   }

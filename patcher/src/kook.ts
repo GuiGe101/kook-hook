@@ -16,7 +16,7 @@ export interface KookInstall {
   unpackedDir: string;
 }
 
-const SUPPORTED_VERSIONS = ["0.114.3"];
+const SUPPORTED_VERSIONS = ["0.114.3", "0.114.4"];
 
 function readRegistryInstallLocation(): string | null {
   const keys = [
