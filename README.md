@@ -160,6 +160,10 @@ bun run tools/cdp.ts eval "JSON.stringify(window.__kookhookControl)"
 
 ## 更新记录
 
+**0.1.3**
+
+- 修掉「正在听」被 KOOK 自己的音乐识别顶掉的问题。播放器切歌时 KOOK 会重新 dispatch 本地状态、并上报 `music-activity`，把用户手填的歌名覆盖。现在接管期间（总开关 + 正在听开关都打开、且填了歌名）会拦住这两条路：本地 dispatch 丢弃，网络请求拦下；KookHook 自己的请求带 `x-kookhook-internal` 头放行。关掉开关后自动放行，回到 KOOK 官方识别
+
 **0.1.2**
 
 - 修掉「正在听」发布后自己这边不显示的问题。KOOK 界面上那句「正在听 xxx」读的是本地 `userInfo.music`，只调 `music-activity` 接口不会更新它。现在发布和清除时都会同步 dispatch 一次本地状态，和 KOOK 自己识别音乐时做的两步一致

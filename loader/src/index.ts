@@ -130,6 +130,8 @@ async function kookFetch(
     Authorization: token,
     "Content-Type": "application/json",
     "x-client-version": "0.114.4",
+    // Marks KookHook's own calls so the music guard lets them through.
+    "x-kookhook-internal": "1",
   };
   const sid = sessionId();
   if (sid) headers["x-client-sessionid"] = sid;
@@ -264,6 +266,16 @@ async function publishGame(): Promise<void> {
   log("game published", { id, mode: state.gameMode });
 }
 
+const INTERNAL_HEADER = "x-kookhook-internal";
+
+/** True while KookHook owns「正在听」, i.e. the master switch and a title are set. */
+function musicTakeover(): boolean {
+  return Boolean(state.enabled && state.musicOn && state.musicTitle.trim());
+}
+
+/** Set while KookHook itself dispatches, so the guard lets its own writes through. */
+let internalDispatch = false;
+
 /**
  * KOOK 界面上的「正在听」读的是本地 userInfo.music，不是接口返回的数据。
  * KOOK 自己识别音乐时也是两步一起做：dispatch 本地状态 + 上报接口。
@@ -275,11 +287,67 @@ function syncLocalMusic(
   try {
     const store = (window as unknown as { reduxStore?: { dispatch?: (action: unknown) => void } })
       .reduxStore;
-    if (store?.dispatch) {
+    if (!store?.dispatch) return;
+    internalDispatch = true;
+    try {
       store.dispatch({ type: "CHANGE_USERINFO", payload: { music } });
+    } finally {
+      internalDispatch = false;
     }
   } catch (err) {
     reportError("syncLocalMusic", err);
+  }
+}
+
+/**
+ * 播放器切歌时 KOOK 会自己 dispatch 本地状态、并 POST music-activity，
+ * 把用户手填的「正在听」顶掉。接管期间这两条路都要挡住：
+ * 本地那半条直接丢弃，网络那半条拦下来。KookHook 自己的请求带
+ * x-kookhook-internal 头，照常放行。
+ */
+function installMusicGuard(): void {
+  try {
+    const store = (window as unknown as {
+      reduxStore?: { dispatch?: (action: unknown) => unknown; __kookhookGuard?: boolean };
+    }).reduxStore;
+
+    if (store?.dispatch && !store.__kookhookGuard) {
+      const originalDispatch = store.dispatch.bind(store);
+      store.dispatch = (action: unknown) => {
+        const a = action as { type?: string; payload?: Record<string, unknown> } | null;
+        if (
+          !internalDispatch &&
+          musicTakeover() &&
+          a?.type === "CHANGE_USERINFO" &&
+          a.payload &&
+          typeof a.payload === "object" &&
+          "music" in a.payload
+        ) {
+          return action;
+        }
+        return originalDispatch(action);
+      };
+      store.__kookhookGuard = true;
+    }
+
+    const originalFetch = window.fetch.bind(window);
+    window.fetch = ((input: RequestInfo | URL, init?: RequestInit) => {
+      try {
+        const url =
+          typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+        if (musicTakeover() && String(url).includes("/api/v2/games/music-activity")) {
+          const headers = new Headers(init?.headers);
+          if (!headers.has(INTERNAL_HEADER)) {
+            return Promise.resolve(new Response(null, { status: 204 }));
+          }
+        }
+      } catch {
+        // fall through to the real fetch
+      }
+      return originalFetch(input as RequestInfo, init);
+    }) as typeof window.fetch;
+  } catch (err) {
+    reportError("installMusicGuard", err);
   }
 }
 
@@ -923,6 +991,7 @@ function watchSettings(): void {
 function boot(): void {
   injectStyles();
   watchSettings();
+  installMusicGuard();
   log("booted", { href: location.href, enabled: state.enabled });
 
   startControlPolling();
