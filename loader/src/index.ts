@@ -264,6 +264,25 @@ async function publishGame(): Promise<void> {
   log("game published", { id, mode: state.gameMode });
 }
 
+/**
+ * KOOK 界面上的「正在听」读的是本地 userInfo.music，不是接口返回的数据。
+ * KOOK 自己识别音乐时也是两步一起做：dispatch 本地状态 + 上报接口。
+ * 只调接口的话，服务器那边可能有值，自己的客户端却一直显示不出来。
+ */
+function syncLocalMusic(
+  music: { software: string; singer: string; music_name: string } | null,
+): void {
+  try {
+    const store = (window as unknown as { reduxStore?: { dispatch?: (action: unknown) => void } })
+      .reduxStore;
+    if (store?.dispatch) {
+      store.dispatch({ type: "CHANGE_USERINFO", payload: { music } });
+    }
+  } catch (err) {
+    reportError("syncLocalMusic", err);
+  }
+}
+
 async function publishMusic(): Promise<void> {
   if (!state.enabled || !state.musicOn) return;
   const title = state.musicTitle.trim();
@@ -274,6 +293,11 @@ async function publishMusic(): Promise<void> {
   if (published.music === key) return;
 
   await kookFetch("POST", "/api/v2/games/music-activity", {
+    software: state.musicSoftware,
+    singer: artist,
+    music_name: title,
+  });
+  syncLocalMusic({
     software: state.musicSoftware,
     singer: artist,
     music_name: title,
@@ -321,6 +345,7 @@ async function clearAll(): Promise<void> {
   } catch (err) {
     reportError("clearMusic", err);
   }
+  syncLocalMusic(null);
   published.music = "";
 }
 

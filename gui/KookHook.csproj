@@ -9,7 +9,7 @@
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <AssemblyName>KookHook</AssemblyName>
     <RootNamespace>KookHook</RootNamespace>
-    <Version>0.1.1</Version>
+    <Version>0.1.2</Version>
     <Product>KookHook</Product>
     <Description>KOOK 桌面端自定义状态</Description>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>

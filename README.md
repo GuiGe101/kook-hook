@@ -160,6 +160,10 @@ bun run tools/cdp.ts eval "JSON.stringify(window.__kookhookControl)"
 
 ## 更新记录
 
+**0.1.2**
+
+- 修掉「正在听」发布后自己这边不显示的问题。KOOK 界面上那句「正在听 xxx」读的是本地 `userInfo.music`，只调 `music-activity` 接口不会更新它。现在发布和清除时都会同步 dispatch 一次本地状态，和 KOOK 自己识别音乐时做的两步一致
+
 **0.1.1**
 
 - 适配 KOOK 0.114.4
