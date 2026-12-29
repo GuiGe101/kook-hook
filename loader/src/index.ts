@@ -140,6 +140,8 @@ async function kookFetch(
     method,
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
+    // 偶发挂起的请求不能把整个上报流程锁死：到点中止并报错。
+    signal: AbortSignal.timeout(12000),
   });
 
   const text = await res.text();
@@ -797,11 +799,30 @@ function renderPage(): HTMLElement {
   applyBtn.addEventListener("click", () => {
     applyBtn.disabled = true;
     applyBtn.textContent = "上报中…";
-    void publishAll(true).finally(() => {
-      applyBtn.disabled = !state.enabled;
-      applyBtn.textContent = "立即生效";
+
+    // 页面可能被 KOOK 重渲染过，applyBtn 这个引用届时已经不在 DOM 里，
+    // 所以恢复时按 id 重新找当前页面上的那个按钮。
+    const restore = (): void => {
+      const page = document.getElementById(PAGE_ID);
+      const live = page?.querySelector<HTMLButtonElement>("button.kook-button-primary") ?? null;
+      const target = live ?? applyBtn;
+      target.disabled = !state.enabled;
+      target.textContent = "立即生效";
       rerender();
-    });
+    };
+
+    // 上报偶发挂起时不能把按钮锁死在「上报中」：到点无论如何先恢复。
+    const timer = window.setTimeout(restore, 8000);
+    publishAll(true).then(
+      () => {
+        window.clearTimeout(timer);
+        restore();
+      },
+      () => {
+        window.clearTimeout(timer);
+        restore();
+      },
+    );
   });
   actions.appendChild(applyBtn);
 

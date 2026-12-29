@@ -1,6 +1,6 @@
 {
   "name": "kook-hook",
-  "version": "0.1.3",
+  "version": "0.1.4",
   "description": "KOOK 桌面端自定义状态：在设置页新增一项，手动设置正在玩/正在听",
   "type": "module",
   "private": true,

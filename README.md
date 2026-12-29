@@ -160,6 +160,10 @@ bun run tools/cdp.ts eval "JSON.stringify(window.__kookhookControl)"
 
 ## 更新记录
 
+**0.1.4**
+
+- 修掉「立即生效」偶发卡在「上报中…」的问题。KOOK 自己的 fetch 包装在个别情况下会挂起不返回，上报流程等不到结果，按钮就一直锁着。现在所有 KOOK 请求带 12 秒超时，按钮另有 8 秒兜底恢复，最坏情况也不会卡死
+
 **0.1.3**
 
 - 修掉「正在听」被 KOOK 自己的音乐识别顶掉的问题。播放器切歌时 KOOK 会重新 dispatch 本地状态、并上报 `music-activity`，把用户手填的歌名覆盖。现在接管期间（总开关 + 正在听开关都打开、且填了歌名）会拦住这两条路：本地 dispatch 丢弃，网络请求拦下；KookHook 自己的请求带 `x-kookhook-internal` 头放行。关掉开关后自动放行，回到 KOOK 官方识别
